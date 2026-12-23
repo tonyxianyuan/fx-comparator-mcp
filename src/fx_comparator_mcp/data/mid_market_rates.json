@@ -1,0 +1,17 @@
+{
+  "base_currency": "USD",
+  "as_of": "2026-12-23",
+  "source": "European Central Bank euro foreign exchange reference rates (daily snapshot, converted to a USD base)",
+  "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+  "verification_date": "2026-12-23",
+  "demo_data": true,
+  "derivation": "ECB daily reference rates for 2026-12-23 are quoted per 1 EUR (USD 1.0678, JPY 172.73, CNY 7.1575, GBP 0.83670, HKD 8.3685). Each USD-anchored rate is ECB(currency) / ECB(USD), rounded half-up to 10 decimal places; USD is 1 by definition.",
+  "rates": {
+    "USD": "1",
+    "JPY": "161.7625023413",
+    "CNY": "6.7030342761",
+    "EUR": "0.9365049635",
+    "GBP": "0.7835737029",
+    "HKD": "7.8371417869"
+  }
+}

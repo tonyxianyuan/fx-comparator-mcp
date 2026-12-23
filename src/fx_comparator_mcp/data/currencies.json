@@ -1,0 +1,67 @@
+{
+  "as_of": "2026-12-23",
+  "source": "ISO 4217 currency metadata with curated Chinese names, aliases and unambiguous symbols",
+  "verification_date": "2026-12-23",
+  "demo_data": true,
+  "currencies": [
+    {
+      "code": "USD",
+      "chinese_name": "美元",
+      "symbols": ["US$"],
+      "minor_unit": 2,
+      "aliases": ["美金", "US dollar", "US-dollar"]
+    },
+    {
+      "code": "JPY",
+      "chinese_name": "日元",
+      "symbols": ["JP¥", "円"],
+      "minor_unit": 0,
+      "aliases": ["日圆", "Japanese yen", "yen"]
+    },
+    {
+      "code": "CNY",
+      "chinese_name": "人民币",
+      "symbols": ["CN¥", "元"],
+      "minor_unit": 2,
+      "aliases": ["RMB", "CN-yen", "Chinese yuan", "yuan"]
+    },
+    {
+      "code": "EUR",
+      "chinese_name": "欧元",
+      "symbols": ["€"],
+      "minor_unit": 2,
+      "aliases": ["euro"]
+    },
+    {
+      "code": "GBP",
+      "chinese_name": "英镑",
+      "symbols": ["£"],
+      "minor_unit": 2,
+      "aliases": ["British pound", "pound sterling"]
+    },
+    {
+      "code": "HKD",
+      "chinese_name": "港币",
+      "symbols": ["HK$"],
+      "minor_unit": 2,
+      "aliases": ["港元", "Hong Kong dollar", "HK dollar"]
+    }
+  ],
+  "ambiguous_symbols": [
+    {
+      "symbol": "$",
+      "candidate_codes": ["USD", "HKD"],
+      "note": "A bare dollar sign could mean USD or HKD; ask the user instead of guessing."
+    },
+    {
+      "symbol": "¥",
+      "candidate_codes": ["JPY", "CNY"],
+      "note": "The halfwidth yen/yuan sign is shared by JPY and CNY; ask the user instead of guessing."
+    },
+    {
+      "symbol": "￥",
+      "candidate_codes": ["JPY", "CNY"],
+      "note": "The fullwidth yen/yuan sign is shared by JPY and CNY; ask the user instead of guessing."
+    }
+  ]
+}
