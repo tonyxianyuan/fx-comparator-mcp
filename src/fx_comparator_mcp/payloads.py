@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 from .calculator import ChannelQuote
+from .comparison import ComparisonResult
 from .constants import SHORT_DISCLAIMER
 from .models import (
     ChannelRecord,
@@ -162,6 +163,78 @@ def supported_options_payload(
     return payload
 
 
+def breakdown_payload(quote: ChannelQuote) -> dict[str, str]:
+    return {
+        "fixed_fee": decimal_str(quote.fixed_fee),
+        "intermediary_fee": decimal_str(quote.intermediary_fee),
+        "percentage_fee": decimal_str(quote.percentage_fee),
+        "tier_rate_percent": decimal_str(quote.tier_rate_percent),
+        "explicit_fees_total": decimal_str(quote.explicit_fees_total),
+        "residual_principal": decimal_str(quote.residual_principal),
+        "fx_spread_percent": decimal_str(quote.fx_spread_percent),
+        "hidden_fx_loss": decimal_str(quote.hidden_fx_loss),
+        "total_cost": decimal_str(quote.total_cost),
+        "all_in_percentage": decimal_str(quote.all_in_percentage),
+        "effective_rate": decimal_str(quote.effective_rate),
+    }
+
+
+def quote_summary_payload(channel: ChannelRecord, quote: ChannelQuote) -> dict[str, Any]:
+    """Compact channel quote entry shared by comparison eligible/excluded lists."""
+
+    entry: dict[str, Any] = {
+        "channel_id": channel.id,
+        "channel_name": channel.display_name,
+        "channel_category": channel.category,
+        "delivery_days_min": channel.delivery_days_min,
+        "delivery_days_max": channel.delivery_days_max,
+        "amount_source": decimal_str(quote.amount_source),
+        "net_target": decimal_str(quote.net_target),
+        "breakdown": breakdown_payload(quote),
+    }
+    if quote.requested_target is not None:
+        entry["requested_target"] = decimal_str(quote.requested_target)
+    return entry
+
+
+def comparison_payload(result: ComparisonResult, rates: MidMarketRates) -> dict[str, Any]:
+    eligible_entries: list[dict[str, Any]] = []
+    for eligible in result.eligible:
+        entry = quote_summary_payload(eligible.channel, eligible.quote)
+        entry["rank"] = eligible.rank
+        eligible_entries.append(entry)
+
+    excluded_entries: list[dict[str, Any]] = []
+    for excluded in result.excluded:
+        entry = quote_summary_payload(excluded.channel, excluded.quote)
+        entry["reason_code"] = excluded.reason_code
+        entry["message"] = excluded.message
+        excluded_entries.append(entry)
+
+    return {
+        "status": "ok",
+        "calc_mode": result.calc_mode,
+        "source_currency": result.source_currency,
+        "target_currency": result.target_currency,
+        "amount": decimal_str(result.amount),
+        "amount_currency": result.amount_currency,
+        "max_delivery_days": result.max_delivery_days,
+        "mid_rate": decimal_str(result.mid_rate),
+        "eligible": eligible_entries,
+        "excluded": excluded_entries,
+        "savings": None if result.savings is None else decimal_str(result.savings),
+        "savings_currency": result.savings_currency,
+        "savings_note": result.savings_note,
+        "as_of": date_str(rates.as_of),
+        "source": rates.source,
+        "source_url": rates.source_url,
+        "demo_data": rates.demo_data,
+        "fees_simulated": True,
+        "fees_note": FEES_SIMULATED_NOTE,
+        "disclaimer": SHORT_DISCLAIMER,
+    }
+
+
 def channel_detail_payload(
     quote: ChannelQuote,
     rates: MidMarketRates,
@@ -181,19 +254,7 @@ def channel_detail_payload(
         "amount_source": decimal_str(quote.amount_source),
         "net_target": decimal_str(quote.net_target),
         "mid_rate": decimal_str(quote.mid_rate),
-        "breakdown": {
-            "fixed_fee": decimal_str(quote.fixed_fee),
-            "intermediary_fee": decimal_str(quote.intermediary_fee),
-            "percentage_fee": decimal_str(quote.percentage_fee),
-            "tier_rate_percent": decimal_str(quote.tier_rate_percent),
-            "explicit_fees_total": decimal_str(quote.explicit_fees_total),
-            "residual_principal": decimal_str(quote.residual_principal),
-            "fx_spread_percent": decimal_str(quote.fx_spread_percent),
-            "hidden_fx_loss": decimal_str(quote.hidden_fx_loss),
-            "total_cost": decimal_str(quote.total_cost),
-            "all_in_percentage": decimal_str(quote.all_in_percentage),
-            "effective_rate": decimal_str(quote.effective_rate),
-        },
+        "breakdown": breakdown_payload(quote),
         "as_of": date_str(rates.as_of),
         "source": rates.source,
         "source_url": rates.source_url,

@@ -13,11 +13,13 @@ from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
 from fx_comparator_mcp.calculator import calculate_receive_quote, calculate_send_quote
+from fx_comparator_mcp.comparison import compare_channels
 from fx_comparator_mcp.constants import SERVER_INSTRUCTIONS, SERVER_NAME, SERVER_VERSION
 from fx_comparator_mcp.datasets import get_channels, get_currencies, get_mid_market_rates
 from fx_comparator_mcp.payloads import (
     channel_detail_payload,
     channels_payload,
+    comparison_payload,
     currencies_payload,
     mid_market_rates_payload,
     supported_options_payload,
@@ -28,6 +30,7 @@ from fx_comparator_mcp.validation import (
     resolve_calc_mode,
     resolve_channel,
     resolve_currency,
+    resolve_delivery_days,
     resolve_same_currency,
 )
 
@@ -213,6 +216,100 @@ def build_server() -> MCPServer:
         except ToolValidationError as exc:
             return exc.issue.to_envelope()
         return channel_detail_payload(quote, rates)
+
+    @server.tool(
+        name="compare_transfer_channels",
+        title="Compare transfer channels against a deadline",
+        description=(
+            "Compare all four modelled transfer channels for an amount between two "
+            "currencies, optionally constrained by max_delivery_days (0-365, optional; omit "
+            "for no deadline) and calc_mode ('send' by default: amount is the source amount "
+            "sent; 'receive': amount is the target amount the recipient must receive). The "
+            "LLM only extracts amount, source currency, target currency and the optional "
+            "maximum delivery days from the user; never compute exchange rates, fees or "
+            "spreads yourself. Returns eligible channels sorted by net target amount "
+            "descending, excluded channels with a reason code and explanation (zero-day "
+            "credit cards are always excluded as DELIVERY_NOT_APPLICABLE, slow channels as "
+            "TOO_SLOW), the savings of the best eligible channel over the worst eligible "
+            "one, and rate provenance. Simulated fees; channel names are used nominatively "
+            "only."
+        ),
+        annotations=_READ_ONLY_TOOL,
+    )
+    def compare_transfer_channels(
+        amount: Any,
+        source_currency: str,
+        target_currency: str,
+        max_delivery_days: Any = None,
+        calc_mode: str = "send",
+    ) -> dict[str, Any]:
+        tool_name = "compare_transfer_channels"
+        arguments: dict[str, Any] = {
+            "amount": amount,
+            "source_currency": source_currency,
+            "target_currency": target_currency,
+            "max_delivery_days": max_delivery_days,
+            "calc_mode": calc_mode,
+        }
+        try:
+            source_code = resolve_currency(
+                source_currency,
+                "source_currency",
+                currencies,
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            arguments["source_currency"] = source_code
+            target_code = resolve_currency(
+                target_currency,
+                "target_currency",
+                currencies,
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            arguments["target_currency"] = target_code
+            resolve_same_currency(
+                source_code,
+                target_code,
+                target_currency,
+                currencies,
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            mode = resolve_calc_mode(
+                calc_mode, "calc_mode", tool_name=tool_name, arguments=arguments
+            )
+            arguments["calc_mode"] = mode
+            delivery_days = resolve_delivery_days(
+                max_delivery_days,
+                "max_delivery_days",
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            arguments["max_delivery_days"] = delivery_days
+            precision_currency = currencies.currency(
+                source_code if mode == "send" else target_code
+            )
+            amount_decimal = resolve_amount(
+                amount,
+                "amount",
+                precision_currency,
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            result = compare_channels(
+                amount=amount_decimal,
+                source_currency=source_code,
+                target_currency=target_code,
+                max_delivery_days=delivery_days,
+                calc_mode=mode,
+                channels=channels,
+                rates=rates,
+                currencies=currencies,
+            )
+        except ToolValidationError as exc:
+            return exc.issue.to_envelope()
+        return comparison_payload(result, rates)
 
     return server
 
