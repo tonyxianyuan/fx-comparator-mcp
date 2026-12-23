@@ -156,14 +156,36 @@ Every tool response has `status` equal to `"ok"` or `"validation_error"`.
     "message": "...",
     "valid_options": [...],
     "retry_instruction": {
-      "message": "...",
-      "corrected_call": {"tool": "...", "arguments": {...}}
+      "action": "retry | ask_user",
+      "message": "... retry once; if it fails again ask the user ...",
+      "corrected_call": {"tool": "...", "arguments": {...}} | null,
+      "alternative_calls": [{"tool": "...", "arguments": {...}}, ...],
+      "clarification_question": "..." | null
     }
   }
   ```
 
+  - `valid_options`: for currencies, objects `{code, chinese_name, symbols, minor_unit,
+    aliases}`; for channels, objects `{id, display_name, category, delivery_days_min,
+    delivery_days_max}`; for `calc_mode`, `["send", "receive"]`; for amount and delivery-day
+    errors, `[]` because the valid set is a numeric constraint stated in `message`.
+  - `retry_instruction.action == "retry"`: a deterministic repair exists (lowercase
+    three-letter currency code, mixed-case channel id or calc_mode, numeric-string delivery
+    days); `corrected_call` is a ready-to-use tool call.
+  - `retry_instruction.action == "ask_user"`: the correct value depends on the user's
+    intent or requires a choice (ambiguous symbol, unknown currency/channel, invalid
+    amount, same currency, unsupported calc_mode). `corrected_call` is `null`;
+    `alternative_calls` contains one ready-to-use call per valid candidate where a choice
+    exists, and `clarification_question` is a ready-to-ask question. No value is guessed.
+  - Every `retry_instruction.message` states the escalation rule: apply the retry once;
+    if it also returns `validation_error`, stop and ask the user to choose from
+    `valid_options`.
 - Closed error-code enum: `INVALID_CURRENCY`, `AMBIGUOUS_CURRENCY`, `INVALID_CHANNEL`,
   `INVALID_AMOUNT`, `SAME_CURRENCY`, `INVALID_CALC_MODE`, `INVALID_DELIVERY_DAYS`.
+  The argument-coercion probe is recorded in
+  `docs/decisions/probe-mcp-argument-validation.md`: currency, channel and `calc_mode`
+  parameters are plain `str`; `amount` is typed `Any` so booleans/nulls/collections reach
+  the validator instead of being coerced by the framework.
 - Currency arguments are plain strings. Lookup order:
   1. exact three-letter uppercase code (`USD`) -> accepted;
   2. exact match in the currency's Chinese name, aliases or unambiguous symbols -> accepted;
@@ -173,11 +195,15 @@ Every tool response has `status` equal to `"ok"` or `"validation_error"`.
      full options list.
 - Amount validation accepts JSON numbers (integers or decimals) or strings, converting the
   received JSON value through its decimal string form (`Decimal(str(value))`) before any
-  arithmetic; booleans, NaN, infinity, zero, negative values, malformed strings, values
-  above `1000000000`, and values with more decimal places than the relevant currency's
-  minor unit (source currency in send mode, target currency in receive mode) are rejected.
-  JSON floats therefore never take part in arithmetic: they become `Decimal` at the entry
-  boundary, and the calculator itself contains no float operations.
+  arithmetic; booleans, NaN, infinity, zero, negative values, malformed strings (symbols,
+  commas, exponents, empty text), values above `1000000000`, and values with more decimal
+  places than the relevant currency's minor unit (source currency in send mode, target
+  currency in receive mode) are rejected. JSON floats therefore never take part in
+  arithmetic: they become `Decimal` at the entry boundary, and the calculator itself
+  contains no float operations.
+- `max_delivery_days` validation accepts `None` (no deadline) or an integer in
+  `[0, 365]`; numeric strings are corrected to integers, booleans/floats with a fractional
+  part/out-of-range values return `INVALID_DELIVERY_DAYS`.
 
 ## 6. Rounding spike record
 

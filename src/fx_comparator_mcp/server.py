@@ -7,7 +7,6 @@ validated datasets, adapts payloads to JSON and registers MCP resources and tool
 from __future__ import annotations
 
 import json
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
@@ -22,6 +21,14 @@ from fx_comparator_mcp.payloads import (
     currencies_payload,
     mid_market_rates_payload,
     supported_options_payload,
+)
+from fx_comparator_mcp.validation import (
+    ToolValidationError,
+    resolve_amount,
+    resolve_calc_mode,
+    resolve_channel,
+    resolve_currency,
+    resolve_same_currency,
 )
 
 _READ_ONLY_TOOL = ToolAnnotations(
@@ -123,50 +130,88 @@ def build_server() -> MCPServer:
         annotations=_READ_ONLY_TOOL,
     )
     def calculate_channel_detail(
-        amount: int | float | str,
+        amount: Any,
         source_currency: str,
         target_currency: str,
         channel_id: str,
         calc_mode: str = "send",
     ) -> dict[str, Any]:
-        if calc_mode not in {"send", "receive"}:
-            raise ValueError(f"unsupported calc_mode {calc_mode!r}; expected 'send' or 'receive'")
+        tool_name = "calculate_channel_detail"
+        arguments: dict[str, Any] = {
+            "amount": amount,
+            "source_currency": source_currency,
+            "target_currency": target_currency,
+            "channel_id": channel_id,
+            "calc_mode": calc_mode,
+        }
         try:
-            source_record = currencies.currency(source_currency)
-            target_record = currencies.currency(target_currency)
-            channel = channels.channel(channel_id)
-        except KeyError as exc:
-            raise ValueError(f"unknown option: {exc.args[0]!r}") from exc
-        if source_currency == target_currency:
-            raise ValueError("source_currency and target_currency must differ")
-        amount_decimal = Decimal(str(amount))
-        if not amount_decimal.is_finite() or amount_decimal <= 0:
-            raise ValueError("amount must be a positive finite number")
-        precision_minor = source_record if calc_mode == "send" else target_record
-        if amount_decimal != amount_decimal.quantize(
-            Decimal(1).scaleb(-int(precision_minor.minor_unit)), rounding=ROUND_HALF_UP
-        ):
-            raise ValueError(
-                f"amount has more decimal places than the {precision_minor.code} minor unit"
+            source_code = resolve_currency(
+                source_currency,
+                "source_currency",
+                currencies,
+                tool_name=tool_name,
+                arguments=arguments,
             )
-        if calc_mode == "receive":
-            quote = calculate_receive_quote(
-                target=amount_decimal,
-                source_currency=source_currency,
-                target_currency=target_currency,
-                channel=channel,
-                rates=rates,
-                currencies=currencies,
+            arguments["source_currency"] = source_code
+            target_code = resolve_currency(
+                target_currency,
+                "target_currency",
+                currencies,
+                tool_name=tool_name,
+                arguments=arguments,
             )
-        else:
-            quote = calculate_send_quote(
-                amount=amount_decimal,
-                source_currency=source_currency,
-                target_currency=target_currency,
-                channel=channel,
-                rates=rates,
-                currencies=currencies,
+            arguments["target_currency"] = target_code
+            resolve_same_currency(
+                source_code,
+                target_code,
+                target_currency,
+                currencies,
+                tool_name=tool_name,
+                arguments=arguments,
             )
+            channel_code = resolve_channel(
+                channel_id,
+                "channel_id",
+                channels,
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            arguments["channel_id"] = channel_code
+            mode = resolve_calc_mode(
+                calc_mode, "calc_mode", tool_name=tool_name, arguments=arguments
+            )
+            arguments["calc_mode"] = mode
+            precision_currency = currencies.currency(
+                source_code if mode == "send" else target_code
+            )
+            amount_decimal = resolve_amount(
+                amount,
+                "amount",
+                precision_currency,
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            channel = channels.channel(channel_code)
+            if mode == "receive":
+                quote = calculate_receive_quote(
+                    target=amount_decimal,
+                    source_currency=source_code,
+                    target_currency=target_code,
+                    channel=channel,
+                    rates=rates,
+                    currencies=currencies,
+                )
+            else:
+                quote = calculate_send_quote(
+                    amount=amount_decimal,
+                    source_currency=source_code,
+                    target_currency=target_code,
+                    channel=channel,
+                    rates=rates,
+                    currencies=currencies,
+                )
+        except ToolValidationError as exc:
+            return exc.issue.to_envelope()
         return channel_detail_payload(quote, rates)
 
     return server
