@@ -15,6 +15,13 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 
 CURRENCY_CODES: tuple[str, ...] = ("USD", "JPY", "CNY", "EUR", "GBP", "HKD")
 BASE_CURRENCY = "USD"
+CHANNEL_IDS: tuple[str, ...] = ("bank_wire", "wise", "credit_card", "paypal_xoom")
+FEE_ORDER: tuple[str, ...] = (
+    "fixed_fee",
+    "intermediary_fee",
+    "tiered_percentage_fee",
+    "fx_conversion",
+)
 
 _DECIMAL_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$")
 
@@ -193,3 +200,90 @@ class MidMarketRates(StrictModel):
         if self.rates[BASE_CURRENCY] != Decimal(1):
             raise ValueError("the base currency USD must have a rate of exactly 1")
         return self
+
+
+class FeeTier(StrictModel):
+    up_to_usd: StrictDecimalString | None
+    rate_percent: StrictDecimalString
+
+    @model_validator(mode="after")
+    def _validate_tier(self) -> FeeTier:
+        if self.up_to_usd is not None and self.up_to_usd <= 0:
+            raise ValueError("tier up_to_usd must be positive when present")
+        if self.rate_percent < 0 or self.rate_percent > 100:
+            raise ValueError("tier rate_percent must be between 0 and 100")
+        return self
+
+
+class ChannelRecord(StrictModel):
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    display_name: str = Field(min_length=1)
+    category: Literal["delivery", "card_non_delivery"]
+    fixed_fee_usd: StrictDecimalString
+    intermediary_fee_usd: StrictDecimalString
+    fee_tiers: list[FeeTier] = Field(min_length=1)
+    fx_spread_percent: StrictDecimalString
+    delivery_days_min: int = Field(ge=0)
+    delivery_days_max: int = Field(ge=0)
+    source_url: str = Field(min_length=1)
+    verified_at: IsoDate
+    fee_note: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_channel(self) -> ChannelRecord:
+        if self.fixed_fee_usd < 0:
+            raise ValueError("fixed_fee_usd must be non-negative")
+        if self.intermediary_fee_usd < 0:
+            raise ValueError("intermediary_fee_usd must be non-negative")
+        if self.fx_spread_percent < 0 or self.fx_spread_percent >= 100:
+            raise ValueError("fx_spread_percent must be in [0, 100)")
+        if self.delivery_days_max < self.delivery_days_min:
+            raise ValueError("delivery_days_max must be >= delivery_days_min")
+        if self.category == "card_non_delivery" and self.delivery_days_max != 0:
+            raise ValueError("card_non_delivery channels must have a maximum delivery of 0 days")
+        if self.category == "delivery" and self.delivery_days_max < 1:
+            raise ValueError("delivery channels must have a positive maximum delivery time")
+
+        tiers = self.fee_tiers
+        if tiers[-1].up_to_usd is not None:
+            raise ValueError("the last fee tier must be open-ended (up_to_usd = null)")
+        previous_threshold = Decimal(0)
+        for tier in tiers[:-1]:
+            if tier.up_to_usd is None:
+                raise ValueError("only the last fee tier may be open-ended")
+            if tier.up_to_usd <= previous_threshold:
+                raise ValueError("fee tier thresholds must be strictly increasing")
+            previous_threshold = tier.up_to_usd
+        return self
+
+
+class ChannelsDataset(StrictModel):
+    as_of: IsoDate
+    source: str = Field(min_length=1)
+    verification_date: IsoDate
+    demo_data: bool
+    fee_order: list[str]
+    rounding_rule: str = Field(min_length=1)
+    tier_basis: str = Field(min_length=1)
+    channels: list[ChannelRecord] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_channels(self) -> ChannelsDataset:
+        if self.verification_date < self.as_of:
+            raise ValueError("verification_date must not precede as_of")
+        if tuple(self.fee_order) != FEE_ORDER:
+            raise ValueError(f"fee_order must be exactly {list(FEE_ORDER)}")
+        ids = [channel.id for channel in self.channels]
+        if len(set(ids)) != len(ids):
+            raise ValueError("channel ids must be unique")
+        if set(ids) != set(CHANNEL_IDS):
+            raise ValueError(
+                f"channel dataset must cover exactly {sorted(CHANNEL_IDS)}, got {sorted(ids)}"
+            )
+        return self
+
+    def channel(self, channel_id: str) -> ChannelRecord:
+        for channel in self.channels:
+            if channel.id == channel_id:
+                return channel
+        raise KeyError(channel_id)

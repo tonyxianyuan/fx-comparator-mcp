@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .models import CurrenciesDataset, MidMarketRates
+from .models import ChannelsDataset, CurrenciesDataset, MidMarketRates
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
@@ -30,6 +30,11 @@ def load_mid_market_rates(path: Path | None = None) -> MidMarketRates:
     return MidMarketRates.model_validate(_read_json(target))
 
 
+def load_channels(path: Path | None = None) -> ChannelsDataset:
+    target = path if path is not None else DATA_DIR / "channels.json"
+    return ChannelsDataset.model_validate(_read_json(target))
+
+
 @lru_cache(maxsize=1)
 def get_currencies() -> CurrenciesDataset:
     """Return the packaged currency dataset (cached)."""
@@ -44,8 +49,16 @@ def get_mid_market_rates() -> MidMarketRates:
     return load_mid_market_rates()
 
 
+@lru_cache(maxsize=1)
+def get_channels() -> ChannelsDataset:
+    """Return the packaged channel fee dataset (cached)."""
+
+    return load_channels()
+
+
 def clear_dataset_cache() -> None:
     """Clear cached datasets (used by tests that need a fresh load)."""
 
     get_currencies.cache_clear()
     get_mid_market_rates.cache_clear()
+    get_channels.cache_clear()

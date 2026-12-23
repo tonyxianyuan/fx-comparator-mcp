@@ -1,0 +1,82 @@
+{
+  "as_of": "2026-12-23",
+  "source": "Manually maintained simulated channel fee schedule calibrated against publicly published pricing pages",
+  "verification_date": "2026-12-23",
+  "demo_data": true,
+  "fee_order": [
+    "fixed_fee",
+    "intermediary_fee",
+    "tiered_percentage_fee",
+    "fx_conversion"
+  ],
+  "rounding_rule": "ROUND_HALF_UP throughout; each fee component in the source currency is quantised to the source currency minor unit; the net target amount is quantised to the target currency minor unit.",
+  "tier_basis": "Post-fixed source balance (amount minus fixed fee and intermediary fee, each capped at the remaining balance) converted to USD at the mid rate; each up_to_usd threshold is an inclusive upper bound on that post-fixed USD-equivalent; the last tier has up_to_usd = null.",
+  "channels": [
+    {
+      "id": "bank_wire",
+      "display_name": "Bank wire (SWIFT)",
+      "category": "delivery",
+      "fixed_fee_usd": "25.00",
+      "intermediary_fee_usd": "15.00",
+      "fee_tiers": [
+        { "up_to_usd": null, "rate_percent": "0.00" }
+      ],
+      "fx_spread_percent": "0.80",
+      "delivery_days_min": 2,
+      "delivery_days_max": 5,
+      "source_url": "https://www.wellsfargo.com/help/checking/wire-transfers/",
+      "verified_at": "2026-12-23",
+      "fee_note": "Simulated fees for learning demo: 25 USD fixed, 15 USD correspondent/intermediary fee, 0.8% FX spread, 2-5 business days."
+    },
+    {
+      "id": "wise",
+      "display_name": "Wise",
+      "category": "delivery",
+      "fixed_fee_usd": "1.50",
+      "intermediary_fee_usd": "0.00",
+      "fee_tiers": [
+        { "up_to_usd": "1000.00", "rate_percent": "0.65" },
+        { "up_to_usd": "10000.00", "rate_percent": "0.45" },
+        { "up_to_usd": null, "rate_percent": "0.32" }
+      ],
+      "fx_spread_percent": "0.00",
+      "delivery_days_min": 1,
+      "delivery_days_max": 2,
+      "source_url": "https://wise.com/us/pricing",
+      "verified_at": "2026-12-23",
+      "fee_note": "Simulated fees for learning demo: 1.5 USD fixed, tiered percentage fee 0.65% / 0.45% / 0.32%, 0% FX spread, 1-2 business days."
+    },
+    {
+      "id": "credit_card",
+      "display_name": "Credit card",
+      "category": "card_non_delivery",
+      "fixed_fee_usd": "0.00",
+      "intermediary_fee_usd": "0.00",
+      "fee_tiers": [
+        { "up_to_usd": null, "rate_percent": "1.50" }
+      ],
+      "fx_spread_percent": "0.50",
+      "delivery_days_min": 0,
+      "delivery_days_max": 0,
+      "source_url": "https://www.paypal.com/us/webapps/mpp/paypal-fees",
+      "verified_at": "2026-12-23",
+      "fee_note": "Simulated fees for learning demo: 1.5% cross-border card fee, 0.5% FX spread, 0 days; card charges are not a transfer arrival channel."
+    },
+    {
+      "id": "paypal_xoom",
+      "display_name": "PayPal/Xoom",
+      "category": "delivery",
+      "fixed_fee_usd": "4.99",
+      "intermediary_fee_usd": "0.00",
+      "fee_tiers": [
+        { "up_to_usd": null, "rate_percent": "0.00" }
+      ],
+      "fx_spread_percent": "3.00",
+      "delivery_days_min": 0,
+      "delivery_days_max": 1,
+      "source_url": "https://www.xoom.com/fees",
+      "verified_at": "2026-12-23",
+      "fee_note": "Simulated fees for learning demo: 4.99 USD fixed, 3.0% FX spread, 0-1 business day."
+    }
+  ]
+}

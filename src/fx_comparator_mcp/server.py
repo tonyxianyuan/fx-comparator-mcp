@@ -7,14 +7,18 @@ validated datasets, adapts payloads to JSON and registers MCP resources and tool
 from __future__ import annotations
 
 import json
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
+from fx_comparator_mcp.calculator import calculate_send_quote
 from fx_comparator_mcp.constants import SERVER_INSTRUCTIONS, SERVER_NAME, SERVER_VERSION
-from fx_comparator_mcp.datasets import get_currencies, get_mid_market_rates
+from fx_comparator_mcp.datasets import get_channels, get_currencies, get_mid_market_rates
 from fx_comparator_mcp.payloads import (
+    channel_detail_payload,
+    channels_payload,
     currencies_payload,
     mid_market_rates_payload,
     supported_options_payload,
@@ -41,6 +45,7 @@ def build_server() -> MCPServer:
 
     currencies = get_currencies()
     rates = get_mid_market_rates()
+    channels = get_channels()
 
     server = MCPServer(
         name=SERVER_NAME,
@@ -74,18 +79,82 @@ def build_server() -> MCPServer:
     def mid_market_rates_resource() -> str:
         return _json_text(mid_market_rates_payload(rates))
 
+    @server.resource(
+        "fx://channels",
+        name="channels",
+        title="Channel fee structures",
+        description=(
+            "The four modelled transfer channels with explicit fee order, fixed and "
+            "intermediary fees, tiered percentage fee thresholds and basis, FX spread, "
+            "delivery time range, category and provenance. All fees are simulated."
+        ),
+        mime_type="application/json",
+    )
+    def channels_resource() -> str:
+        return _json_text(channels_payload(channels))
+
     @server.tool(
         name="list_supported_options",
         title="List supported options",
         description=(
             "List the six supported currencies with Chinese names, symbols, minor units and "
-            "aliases, the ambiguous-symbol table, and the mid-market rate date and provenance. "
-            "Use this when a request is ambiguous so the user can choose instead of guessing."
+            "aliases, the ambiguous-symbol table, the mid-market rate date and provenance, "
+            "and the available transfer channels. Use this when a request is ambiguous so "
+            "the user can choose instead of guessing."
         ),
         annotations=_READ_ONLY_TOOL,
     )
     def list_supported_options() -> dict[str, Any]:
-        return supported_options_payload(currencies, rates)
+        return supported_options_payload(currencies, rates, channels)
+
+    @server.tool(
+        name="calculate_channel_detail",
+        title="Calculate one channel's transfer cost",
+        description=(
+            "Calculate the complete, auditable cost breakdown for one transfer channel. "
+            "The LLM only extracts amount, source currency, target currency, channel id and "
+            "calculation mode from the user; never compute exchange rates, fees or spreads "
+            "yourself. Returns explicit fees in the source currency, hidden FX loss, total "
+            "cost, all-in percentage, effective rate, mid-market rate, rate date, source "
+            "provenance and disclaimer. Simulated fees; channel names are used "
+            "nominatively only."
+        ),
+        annotations=_READ_ONLY_TOOL,
+    )
+    def calculate_channel_detail(
+        amount: int | float | str,
+        source_currency: str,
+        target_currency: str,
+        channel_id: str,
+        calc_mode: str = "send",
+    ) -> dict[str, Any]:
+        if calc_mode != "send":
+            raise ValueError(f"unsupported calc_mode {calc_mode!r}; only 'send' is available")
+        try:
+            source_record = currencies.currency(source_currency)
+            currencies.currency(target_currency)
+            channel = channels.channel(channel_id)
+        except KeyError as exc:
+            raise ValueError(f"unknown option: {exc.args[0]!r}") from exc
+        if source_currency == target_currency:
+            raise ValueError("source_currency and target_currency must differ")
+        amount_decimal = Decimal(str(amount))
+        if not amount_decimal.is_finite() or amount_decimal <= 0:
+            raise ValueError("amount must be a positive finite number")
+        source_minor = source_record.minor_unit
+        if amount_decimal != amount_decimal.quantize(
+            Decimal(1).scaleb(-int(source_minor)), rounding=ROUND_HALF_UP
+        ):
+            raise ValueError("amount has more decimal places than the source currency minor unit")
+        quote = calculate_send_quote(
+            amount=amount_decimal,
+            source_currency=source_currency,
+            target_currency=target_currency,
+            channel=channel,
+            rates=rates,
+            currencies=currencies,
+        )
+        return channel_detail_payload(quote, rates)
 
     return server
 
