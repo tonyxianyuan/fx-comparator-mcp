@@ -173,14 +173,20 @@ so CI never reaches the network.
 
 ## Clean fresh-checkout run
 
-The gate was demonstrated on a fresh clone of the repository at the phase-7 commit using
-the committed lockfile and offline commands:
+The gate was demonstrated on a fresh clone of commit `0db141f` (phase-7 implementation)
+using the committed lockfile and offline commands. The clone contained only committed files
+(no `.workbuddy/`, no `.venv/`), then:
 
-- `uv lock --check` → lockfile is current.
-- `uv sync --frozen --offline` in the fresh clone → environment built from the committed
-  lockfile / local cache.
-- `uv run --offline --no-sync ruff check .` → all checks passed.
-- `uv run --offline --no-sync mypy` → success, no issues.
-- `uv run --offline --no-sync pytest -q tests/test_no_float_calculator.py` → passed.
-- `uv run --offline --no-sync pytest -q -m "not live"` → all offline tests passed, live
-  checks deselected (full command output recorded in the phase-7 completion report).
+| Step | Command | Result |
+| --- | --- | --- |
+| Lockfile current | `uv lock --check --offline` | Resolved 45 packages in 1ms (current) |
+| Frozen install | `uv sync --frozen --offline` | Environment built from committed `uv.lock` and local cache; `resolved 45 packages` |
+| Lint | `uv run --offline --no-sync ruff check .` | `All checks passed!` |
+| Types | `uv run --offline --no-sync mypy` | `Success: no issues found in 9 source files` |
+| Static no-float gate | `uv run --offline --no-sync pytest -q tests/test_no_float_calculator.py` | `3 passed` |
+| Offline suite | `uv run --offline --no-sync pytest -q -m "not live"` | `226 passed, 3 deselected` |
+
+The opt-in live drift check was also exercised once manually on 2026-12-23:
+`RUN_LIVE_BENCHMARK=1 uv run pytest -m live -q` → `3 passed`; ECB USD/JPY matched the
+recorded `161.7625023413` with 0 drift and the live Wise 5,000 USD quote differed from the
+recorded public sample by about 0.006%. This check is never part of the default suite or CI.
