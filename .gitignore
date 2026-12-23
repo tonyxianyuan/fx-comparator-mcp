@@ -1,0 +1,44 @@
+# --- Agent / AI working state (never commit) ---
+.workbuddy/
+.codebuddy/
+.claude/
+.cursor/
+.windsurf/
+.continue/
+.aider*/
+.agent/
+.kiro/
+agent-logs/
+agent_logs/
+workbuddy.md
+codebuddy.md
+chat-history*.md
+chat_history*.md
+conversation-log*.md
+conversation_log*.md
+
+# --- Local secrets & private reference material ---
+.env
+.env.*
+*.pem
+description.docx
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
