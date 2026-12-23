@@ -1,0 +1,136 @@
+{
+  "fixture_id": "benchmark-usd-jpy-2026-12-23",
+  "recorded_at": "2026-12-24T00:25:22+08:00",
+  "reference_date": "2026-12-23",
+  "review_by": "2027-03-23",
+  "pair": {
+    "source_currency": "USD",
+    "target_currency": "JPY"
+  },
+  "amounts_usd": ["100", "1000", "5000", "10000", "25000"],
+  "ecb": {
+    "source": "European Central Bank euro foreign exchange reference rates, daily XML snapshot",
+    "source_url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+    "reference_page": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+    "reference_date": "2026-12-23",
+    "eur_usd": "1.0678",
+    "eur_jpy": "172.73",
+    "usd_jpy_mid": "161.7625023413",
+    "derivation": "ECB quotes EUR/JPY and EUR/USD against 1 EUR; USD/JPY = 172.73 / 1.0678 = 161.7625023413 rounded half-up to 10 decimal places."
+  },
+  "wise_public_quote": {
+    "source": "Wise public comparison page (hero comparison table, Wise row) for USD to JPY",
+    "source_url_template": "https://wise.com/us/compare/?sourceCurrency=USD&targetCurrency=JPY&sendAmount={amount}",
+    "collected_on_utc_date": "2026-12-23",
+    "mid_market_rate": "161.92",
+    "delivery_estimate": "PT24H for 100-10000 USD, PT48H for 25000 USD",
+    "quotes": [
+      {
+        "amount_usd": "100",
+        "fee_usd": "2.52",
+        "rate": "161.92",
+        "received_jpy": "15784",
+        "date_collected": "2026-12-23T16:24:41Z"
+      },
+      {
+        "amount_usd": "1000",
+        "fee_usd": "7.26",
+        "rate": "161.92",
+        "received_jpy": "160744",
+        "date_collected": "2026-12-23T16:24:47Z"
+      },
+      {
+        "amount_usd": "5000",
+        "fee_usd": "26.01",
+        "rate": "161.92",
+        "received_jpy": "805388",
+        "date_collected": "2026-12-23T16:24:19Z"
+      },
+      {
+        "amount_usd": "10000",
+        "fee_usd": "43.96",
+        "rate": "161.92",
+        "received_jpy": "1612082",
+        "date_collected": "2026-12-23T16:24:50Z"
+      },
+      {
+        "amount_usd": "25000",
+        "fee_usd": "97.76",
+        "rate": "161.92",
+        "received_jpy": "4032171",
+        "date_collected": "2026-12-23T16:24:51Z"
+      }
+    ]
+  },
+  "simulated_expected_outputs": {
+    "model": "This server's simulated Wise channel (1.50 USD fixed, tiers 0.65%/0.45%/0.32%, 0% spread) evaluated with the recorded ECB mid rate 161.7625023413. Snapshot-as-oracle: recorded on 2026-12-23 and asserted offline with zero tolerance.",
+    "results": [
+      {
+        "amount_usd": "100",
+        "mid_rate": "161.7625023413",
+        "tier_rate_percent": "0.65",
+        "fixed_fee_usd": "1.50",
+        "percentage_fee_usd": "0.64",
+        "explicit_fees_total_usd": "2.14",
+        "hidden_fx_loss_usd": "0.00",
+        "total_cost_usd": "2.14",
+        "net_target_jpy": "15830",
+        "all_in_percentage": "2.140000",
+        "effective_rate": "158.30000000"
+      },
+      {
+        "amount_usd": "1000",
+        "mid_rate": "161.7625023413",
+        "tier_rate_percent": "0.65",
+        "fixed_fee_usd": "1.50",
+        "percentage_fee_usd": "6.49",
+        "explicit_fees_total_usd": "7.99",
+        "hidden_fx_loss_usd": "0.00",
+        "total_cost_usd": "7.99",
+        "net_target_jpy": "160470",
+        "all_in_percentage": "0.799000",
+        "effective_rate": "160.47000000"
+      },
+      {
+        "amount_usd": "5000",
+        "mid_rate": "161.7625023413",
+        "tier_rate_percent": "0.45",
+        "fixed_fee_usd": "1.50",
+        "percentage_fee_usd": "22.49",
+        "explicit_fees_total_usd": "23.99",
+        "hidden_fx_loss_usd": "0.00",
+        "total_cost_usd": "23.99",
+        "net_target_jpy": "804932",
+        "all_in_percentage": "0.479800",
+        "effective_rate": "160.98640000"
+      },
+      {
+        "amount_usd": "10000",
+        "mid_rate": "161.7625023413",
+        "tier_rate_percent": "0.45",
+        "fixed_fee_usd": "1.50",
+        "percentage_fee_usd": "44.99",
+        "explicit_fees_total_usd": "46.49",
+        "hidden_fx_loss_usd": "0.00",
+        "total_cost_usd": "46.49",
+        "net_target_jpy": "1610105",
+        "all_in_percentage": "0.464900",
+        "effective_rate": "161.01050000"
+      },
+      {
+        "amount_usd": "25000",
+        "mid_rate": "161.7625023413",
+        "tier_rate_percent": "0.32",
+        "fixed_fee_usd": "1.50",
+        "percentage_fee_usd": "80.00",
+        "explicit_fees_total_usd": "81.50",
+        "hidden_fx_loss_usd": "0.00",
+        "total_cost_usd": "81.50",
+        "net_target_jpy": "4030879",
+        "all_in_percentage": "0.326000",
+        "effective_rate": "161.23516000"
+      }
+    ]
+  },
+  "comparison_note": "The simulated Wise channel uses the ECB daily reference mid (161.7625023413) while the public Wise sample used its own live mid-market rate (161.92) plus a different fee schedule. Differences are expected and recorded for calibration insight only; this project does not claim that its simulated fees equal Wise's live pricing or real-time equality of any kind."
+}

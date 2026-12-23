@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-quality-gate:
+    name: Offline tests, lint, types and no-float gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.6"
+          enable-cache: true
+
+      - name: Install locked Python
+        run: uv python install 3.13
+
+      - name: Verify committed lockfile is current
+        run: uv lock --check
+
+      - name: Sync environment from committed lockfile
+        run: uv sync --frozen --python 3.13
+
+      - name: Lint
+        run: uv run --offline --no-sync ruff check .
+
+      - name: Type check
+        run: uv run --offline --no-sync mypy
+
+      - name: Static no-float check
+        run: uv run --offline --no-sync pytest -q tests/test_no_float_calculator.py
+
+      - name: Offline test suite (live drift checks excluded)
+        run: uv run --offline --no-sync pytest -q -m "not live"
