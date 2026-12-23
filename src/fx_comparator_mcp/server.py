@@ -13,7 +13,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from fx_comparator_mcp.calculator import calculate_send_quote
+from fx_comparator_mcp.calculator import calculate_receive_quote, calculate_send_quote
 from fx_comparator_mcp.constants import SERVER_INSTRUCTIONS, SERVER_NAME, SERVER_VERSION
 from fx_comparator_mcp.datasets import get_channels, get_currencies, get_mid_market_rates
 from fx_comparator_mcp.payloads import (
@@ -113,11 +113,12 @@ def build_server() -> MCPServer:
         description=(
             "Calculate the complete, auditable cost breakdown for one transfer channel. "
             "The LLM only extracts amount, source currency, target currency, channel id and "
-            "calculation mode from the user; never compute exchange rates, fees or spreads "
-            "yourself. Returns explicit fees in the source currency, hidden FX loss, total "
-            "cost, all-in percentage, effective rate, mid-market rate, rate date, source "
-            "provenance and disclaimer. Simulated fees; channel names are used "
-            "nominatively only."
+            "optional calc_mode ('send' by default: amount is the source amount sent; "
+            "'receive': amount is the target amount the recipient must receive) from the "
+            "user; never compute exchange rates, fees or spreads yourself. Returns "
+            "explicit fees in the source currency, hidden FX loss, total cost, all-in "
+            "percentage, effective rate, mid-market rate, rate date, source provenance and "
+            "disclaimer. Simulated fees; channel names are used nominatively only."
         ),
         annotations=_READ_ONLY_TOOL,
     )
@@ -128,11 +129,11 @@ def build_server() -> MCPServer:
         channel_id: str,
         calc_mode: str = "send",
     ) -> dict[str, Any]:
-        if calc_mode != "send":
-            raise ValueError(f"unsupported calc_mode {calc_mode!r}; only 'send' is available")
+        if calc_mode not in {"send", "receive"}:
+            raise ValueError(f"unsupported calc_mode {calc_mode!r}; expected 'send' or 'receive'")
         try:
             source_record = currencies.currency(source_currency)
-            currencies.currency(target_currency)
+            target_record = currencies.currency(target_currency)
             channel = channels.channel(channel_id)
         except KeyError as exc:
             raise ValueError(f"unknown option: {exc.args[0]!r}") from exc
@@ -141,19 +142,31 @@ def build_server() -> MCPServer:
         amount_decimal = Decimal(str(amount))
         if not amount_decimal.is_finite() or amount_decimal <= 0:
             raise ValueError("amount must be a positive finite number")
-        source_minor = source_record.minor_unit
+        precision_minor = source_record if calc_mode == "send" else target_record
         if amount_decimal != amount_decimal.quantize(
-            Decimal(1).scaleb(-int(source_minor)), rounding=ROUND_HALF_UP
+            Decimal(1).scaleb(-int(precision_minor.minor_unit)), rounding=ROUND_HALF_UP
         ):
-            raise ValueError("amount has more decimal places than the source currency minor unit")
-        quote = calculate_send_quote(
-            amount=amount_decimal,
-            source_currency=source_currency,
-            target_currency=target_currency,
-            channel=channel,
-            rates=rates,
-            currencies=currencies,
-        )
+            raise ValueError(
+                f"amount has more decimal places than the {precision_minor.code} minor unit"
+            )
+        if calc_mode == "receive":
+            quote = calculate_receive_quote(
+                target=amount_decimal,
+                source_currency=source_currency,
+                target_currency=target_currency,
+                channel=channel,
+                rates=rates,
+                currencies=currencies,
+            )
+        else:
+            quote = calculate_send_quote(
+                amount=amount_decimal,
+                source_currency=source_currency,
+                target_currency=target_currency,
+                channel=channel,
+                rates=rates,
+                currencies=currencies,
+            )
         return channel_detail_payload(quote, rates)
 
     return server

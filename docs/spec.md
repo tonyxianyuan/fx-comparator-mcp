@@ -90,15 +90,34 @@ The receive quote is defined as the **minimum gross source amount** `S` such tha
   payer's favour), and
 - the send-mode net for `S` is at least `target_amount`.
 
-Inversion uses the same quote side as send: the residual required before conversion is
-`ceil_t(target_amount / (mid_rate * (1 - spread)))` and the tiered percentage fee is inverted
-piecewise across tiers using the same inclusive boundaries and the same fee order in reverse
-(percentage fee, then intermediary fee, then fixed fee). The selected amount is the smallest
-source-minor multiple whose resulting send quote has `net_target >= target_amount`.
+Inversion uses the same quote side as send: for each fee tier in ascending source range
+order we take the analytic inverse `target / (mid_rate * (1 - spread))`, un-apply that
+tier's percentage fee and add the fixed and intermediary fees, round the result up to the
+next source-minor tick, and verify it with the forward send formula (including tier
+membership). The first tier with a feasible tick yields the selected amount: it is the
+smallest source-minor multiple whose resulting send quote has `net_target >= target`.
+One source minor unit less must fail to reach the target.
+
+Tier bounds use the same inclusive thresholds as send: tier 0 covers
+`basis_usd <= up_to_0`; later tiers cover `previous_up_to < basis_usd <= up_to`.
+Between tiers there can be a **boundary gap**: the net achievable at the last tick of a
+lower tier and the net at the first tick of the next tier differ by more than one source
+step because the percentage rate drops at the boundary. A target falling in that gap is
+reached minimally by the first tick of the higher tier, so its overshoot equals the
+boundary jump. This is required by the minimal-source definition and is never smoothed by
+a blended rate.
 
 The returned breakdown is the send-mode breakdown evaluated at the selected `S`, plus
-`requested_target` and `net_target` (which may exceed the target by less than one reachable
-source-minor step). One source minor unit less than `S` must fail to reach the target.
+`requested_target` and `net_target`. Overshoot bounds proven by the spike
+(`docs/decisions/spike-receive-inversion.md`):
+
+- Within a tier: `0 <= net_target - target < ceil(q_s * mid_rate * (1 - spread) / q_t) * q_t`.
+  This is at most one target minor unit only when the source minor step is worth at most
+  two target minor units (e.g. USD -> JPY); for pairs such as GBP -> CNY it can be several
+  target minor units (observed worst: 8).
+- At a tier-boundary gap: overshoot equals the jump to the first tick of the higher tier
+  (observed worst: 102.01 HKD for GBP -> HKD, Wise, at the 10,000 USD basis boundary).
+- Everywhere: `net_target >= target` and `net_target(required - q_s) < target`.
 
 ## 4. Comparison semantics
 
