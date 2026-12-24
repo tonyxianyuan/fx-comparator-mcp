@@ -3,6 +3,7 @@ name = "fx-comparator-mcp"
 version = "0.1.0"
 description = "Read-only MCP server for comparing cross-border transfer fees and FX spreads."
 readme = "README.md"
+license = "MIT"
 authors = [
     { name = "YUAN Xiangtong", email = "yuanxiangtong1@gmail.com" }
 ]
